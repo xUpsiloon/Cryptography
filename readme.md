@@ -7,3 +7,5 @@ python -m pip install -r requirements.txt
 Le .exe est diponible dans le dossier dist.
 
 Comme le .exe fonctionne tout seul il est lent à ouvrir.
+
+Le développement de cet outil a été assisté par ia
