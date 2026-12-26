@@ -3,3 +3,7 @@ encrypt.py
 brut.py
 cryptage-des-donnees.png
 build/
+venv-win/
+Coffre.spec
+Coffre.exe
+main.py
