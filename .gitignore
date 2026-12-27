@@ -7,3 +7,4 @@ venv-win/
 Coffre.spec
 Coffre.exe
 main.py
+__pycache__/

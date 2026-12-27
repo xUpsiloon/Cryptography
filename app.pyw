@@ -5,23 +5,18 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 import customtkinter as ctk
 from CTkMessagebox import CTkMessagebox
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 
 def encrypt(password, path):
-  if not password:
+  if not password or not path:
     CTkMessagebox(
-        title="Technical error", message="Need a password", icon="cancel"
+        title="Technical error", message="Need a password and a file", icon="cancel"
     )
     return
   salt = os.urandom(16)
 
-  kdf = PBKDF2HMAC(
-      algorithm=hashes.SHA256(),
-      length=32,
-      salt=salt,
-      iterations=4800000,
-  )
-
+  kdf = Scrypt(salt=salt, length=32, n=2**18, r=8, p=1)
   key = base64.urlsafe_b64encode(kdf.derive(password.encode("utf-8")))
   cipher_suite = Fernet(key)
 
@@ -31,8 +26,8 @@ def encrypt(password, path):
   cipher_text = cipher_suite.encrypt(contenu)
 
   with open(path + ".lock", "wb") as f:
-    f.write(salt + b"ceci est un separateur" + cipher_text)
-    os.remove(path)
+    f.write(b"CFR3" + bytes([18]) + salt + cipher_text)
+  os.remove(path)
 
   afficher_succes()
   return cipher_text
@@ -41,27 +36,24 @@ def encrypt(password, path):
 def decrypt(password, path):
   try:
     with open(path, "rb") as f:
-      salt, text = f.read().split(b"ceci est un separateur", 1)
-  except FileNotFoundError:
-    print(f"Erreur : {path} introuvable.")
-    raise SystemExit(1)
+      data = f.read()
 
-  kdf_decode = PBKDF2HMAC(
-      algorithm=hashes.SHA256(),
-      length=32,
-      salt=salt,
-      iterations=4800000,
-  )
-  key_decode = base64.urlsafe_b64encode(kdf_decode.derive(password.encode()))
-  cipher_suite_decode = Fernet(key_decode)
+    if data.startswith(b"CFR3"):  # nouveau format
+      salt, text = data[5:21], data[21:]
+      kdf_decode = Scrypt(salt=salt, length=32, n=2**18, r=8, p=1)
+    else:  # ancien format
+      salt, text = data.split(b"ceci est un separateur", 1)
+      kdf_decode = PBKDF2HMAC(
+          algorithm=hashes.SHA256(), length=32, salt=salt, iterations=4800000
+      )
 
-  try:
-    plain_text = cipher_suite_decode.decrypt(text)
+    key_decode = base64.urlsafe_b64encode(kdf_decode.derive(password.encode("utf-8")))
+    plain_text = Fernet(key_decode).decrypt(text)
     new_path = path[:-5] if path.endswith(".lock") else path + ".decrypted"
 
     with open(new_path, "wb") as f:
       f.write(plain_text)
-      os.remove(path)
+    os.remove(path)
     afficher_succes()
   except InvalidToken:
     CTkMessagebox(
@@ -75,7 +67,7 @@ def decrypt(password, path):
     )
 
 
-# Fonctions de sélection séparées pour éviter les conflits de variables globales
+
 def choisir_fichier_encrypt():
   global path_enc
   chemin = ctk.filedialog.askopenfilename(
@@ -123,7 +115,7 @@ try:
 
   app.title("Simple cryptography system")
 
-  # --- Onglet Encrypt ---
+  # Encrypt
   label_enc = ctk.CTkLabel(
       onglets.tab("Encrypt"), text="Encryption", font=("Arial", 20, "bold")
   )
@@ -164,7 +156,7 @@ try:
   )
   encrypt_button.pack(pady=10)
 
-  # --- Onglet Decrypt ---
+  # Decrypt
   label_dec = ctk.CTkLabel(
       onglets.tab("Decrypt"), text="Decryption", font=("Arial", 20, "bold")
   )
