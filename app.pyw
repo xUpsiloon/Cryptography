@@ -16,7 +16,7 @@ def encrypt(password, path):
     return
   salt = os.urandom(16)
 
-  kdf = Scrypt(salt=salt, length=32, n=2**20, r=8, p=1)
+  kdf = Scrypt(salt=salt, length=32, n=2**18, r=8, p=1)
   key = base64.urlsafe_b64encode(kdf.derive(password.encode("utf-8")))
   cipher_suite = Fernet(key)
 
